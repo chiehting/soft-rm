@@ -1,68 +1,63 @@
 # soft-rm
 
-A safer `rm` command that moves files to a trash directory instead of deleting them permanently.
+An `rm` replacement that moves files to a trash directory. Linux and macOS.
 
-This tool provides a safety net, moving specified files and directories to a trash folder instead of immediate, irreversible deletion. It also includes functionality to manage this trash folder, such as emptying it automatically based on a retention policy or manually.
-
-## Installation
-
-To install `soft-rm`, use the `go install` command:
+## Install
 
 ```sh
-go install github.com/chiehting/soft-rm@latest
+cargo install --path .
 ```
 
-## Usage
-
-To use `soft-rm`, simply pass the files or directories you wish to "delete" as arguments.
+Then use either of these, so that every argument is treated as a file:
 
 ```sh
-soft-rm [file1.txt] [directory1] ...
+alias rm='soft-rm rm'
+# or, for a link named rm in a directory early in PATH
+ln -s "$(command -v soft-rm)" ~/.local/bin/rm
 ```
 
-### Flags
+Do not use `alias rm='soft-rm'`: a file named `list`, `restore`, `config`,
+`empty-trash` or `help` would be read as a command.
 
--   `-f`, `--force`: Ignores and suppresses errors if a specified file does not exist.
--   `-r`, `--recursive`: This flag is ignored and is included only for compatibility with the standard `rm` command's syntax.
+## Removing
 
-### Commands
+`soft-rm [-rRfidv] <path>...` (flags as in GNU `rm`; `-i` asks once per argument,
+not once per file inside a directory).
 
-#### empty-trash
-Permanently deletes all items from the trash directory.
+If a path is on a different filesystem from the trash, soft-rm asks before
+copying it. Without a terminal it refuses, also with `-f`. A copy keeps content,
+permissions, timestamps and symlinks, but not ownership, extended attributes or
+hard links.
 
-```sh
-soft-rm empty-trash
-```
+## Managing the trash
+
+| Command | Effect |
+|---|---|
+| `soft-rm list` | ID, deletion time and original path of each item |
+| `soft-rm restore <ID> [--to PATH]` | Put an item back; never overwrites |
+| `soft-rm empty-trash` | Delete all items after confirmation |
+| `soft-rm config view` | Show settings |
+| `soft-rm config set <key> <value>` | Change `trash_path` or `retention_days` |
 
 ## Configuration
 
-`soft-rm` creates a configuration file at `~/.config/soft-rm/config.json` upon its first run.
+`~/.config/soft-rm/config.json`, created on first run:
 
-The default configuration is:
-```json
-{
-  "trash_path": "~/.trash",
-  "retention_days": 30
-}
-```
+| Key | Default | Rule |
+|---|---|---|
+| `trash_path` | `~/.trash` | absolute path or `~/...`, not `/` |
+| `retention_days` | `30` | 1 to 36500 |
 
--   **`trash_path`**: The directory where deleted files are stored.
--   **`retention_days`**: The number of days to keep files in the trash before they are automatically deleted. The cleanup process runs in the background.
+## Expiry
 
-## Development
+Items are stored as `<trash>/<YYYYMMDD>/<id>_<HHMMSS>_<name>/`. On the first
+removal of each day, a background process deletes the dated directories that are
+more than `retention_days` old. Nothing is purged on days without a removal.
+Entries soft-rm did not create are left alone.
 
-To build the project from source:
+## Develop
 
 ```sh
-go build -o soft-rm ./cmd/soft-rm
+cargo test
+cargo clippy --all-targets -- -D warnings
 ```
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit a pull request.
-
-1.  Fork the repository.
-2.  Create your feature branch (`git checkout -b feature/AmazingFeature`).
-3.  Commit your changes (`git commit -m 'Add some AmazingFeature'`).
-4.  Push to the branch (`git push origin feature/AmazingFeature`).
-5.  Open a pull request.
